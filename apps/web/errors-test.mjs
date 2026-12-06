@@ -71,6 +71,14 @@ eq(on('Light', 1), ['1'], 'a form\'s own error: on it alone');
 eq(on('lib.provable', null, parts[5].from + 2), ['5*'], 'a file that does not load, named by the import (E002): on the form at its :at');
 eq(on('red', null), [], 'no form and no :at: nowhere');
 
+// A name defined twice (E011) is two items. The first is accepted; the error is
+// on the second, the form whose check printed it, or the one at its :at.
+
+const dup = fileItems('(defun double ((x Nat)) Nat (+ x x))\n(defun double ((x Nat)) Nat (+ x x x))\n(defthm d1 (= (double 1) 2))').items;
+const onDup = (unit, pos) => lineTargets(dup, 'double', unit, pos).map(({ e }) => e.form);
+eq(onDup(1, dup[1].from + 7), [1], 'a duplicate def\'s error (E011): on the second def alone, not the accepted first');
+eq(onDup(null, dup[1].from + 7), [1], 'the finished check\'s E011 line: on the def at its :at');
+
 // ---------------------------------------------------------------------------
 // The page
 

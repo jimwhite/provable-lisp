@@ -14,7 +14,7 @@
 import {
   StateField, StateEffect, RangeSet, EditorView, Decoration, GutterMarker, gutter, hoverTooltip,
 } from './vendor/codemirror.js';
-import { parseLine, errorAt, extentAt, readAll, importsOf, ownsItem, lineTargets } from './forms.js';
+import { parseLine, errorAt, extentAt, readAll, importsOf, ownedBy, lineTargets } from './forms.js';
 
 export const setItems = StateEffect.define(); // {items, syntax}
 export const itemsField = StateField.define({
@@ -178,7 +178,7 @@ export function noteLine(view, items, syntax, text, main, toDoc, unit = null) {
     }
   }
   const flagged = l.head === 'error' || l.head === 'warning';
-  for (const { e, named } of lineTargets(items, l.name, flagged ? unit : null, flagged ? at?.from : null)) {
+  for (const { e, named } of lineTargets(items, l.name, flagged ? unit : null, flagged ? at?.from : null, unit)) {
     e.lines.push(l.text);
     if (l.head === 'warning') e.warned = true;
     if (l.head === 'error') e.state = 'failed';
@@ -193,7 +193,7 @@ export function applyUnit(view, items, syntax, unit, printed, status, main, toDo
   for (const t of printed) syntax = noteLine(view, items, syntax, t, main, toDoc, unit);
   for (const t of status) {
     const c = parseLine(t);
-    for (const e of items.filter((x) => ownsItem(x, c.name))) {
+    for (const e of ownedBy(items, c.name, unit)) {
       // (a def's measure items: the def failed if one of them did)
       if (e.name === c.name || e.state !== 'failed') e.state = c.head === 'proven' || c.head === 'passed' ? 'proved' : 'failed';
       e.lines.unshift(c.text);

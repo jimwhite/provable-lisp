@@ -161,6 +161,21 @@ export function ownsItem(e, name) {
 }
 
 /**
+ * The items that own gate item `name`. A name defined twice is two items; the
+ * line is about the one in the form `scope` that was checked, or else the one
+ * at `pos`, and the other (a def that was accepted before its duplicate) is not
+ * touched by it.
+ */
+export function ownedBy(items, name, scope = null, pos = null) {
+  const all = items.filter((e) => ownsItem(e, name));
+  if (all.length < 2) return all;
+  const inForm = scope != null ? all.filter((e) => e.form === scope) : [];
+  if (inForm.length) return inForm;
+  const at = pos != null ? all.filter((e) => e.from <= pos && pos < e.to) : [];
+  return at.length ? at : all;
+}
+
+/**
  * The items a line printed while checking form `unit` is noted on, as
  * [{e, named}]: the items it names, and, when it names none of form
  * `unit`'s own, that form's items too (named: false). An error can name a
@@ -171,8 +186,8 @@ export function ownsItem(e, name) {
  * anywhere; a line that still has no item (an import of a file that is not
  * there, named by the file) goes on the form at `pos`.
  */
-export function lineTargets(items, name, unit, pos = null) {
-  const named = items.filter((e) => ownsItem(e, name)).map((e) => ({ e, named: true }));
+export function lineTargets(items, name, unit, pos = null, scope = unit) {
+  const named = ownedBy(items, name, scope, pos).map((e) => ({ e, named: true }));
   let out = named;
   if (unit != null && !named.some(({ e }) => e.form === unit)) out = [...named, ...items.filter((e) => e.form === unit).map((e) => ({ e, named: false }))];
   if (!out.length && pos != null) out = items.filter((e) => e.from <= pos && pos < e.to).map((e) => ({ e, named: false }));
