@@ -1,0 +1,10 @@
+name = "soundness"
+defaultTargets = ["ACL2"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.30.0"
+
+[[lean_lib]]
+name = "ACL2"
