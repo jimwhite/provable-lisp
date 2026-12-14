@@ -110,6 +110,8 @@ pub struct Logic<'p> {
 #[derive(Clone, Default)]
 pub struct LogicState {
   tags: HashMap<String, u32>,
+  /// The constructor each tag belongs to (`tag` refuses a second one).
+  tag_ctors: HashMap<String, String>,
   /// String literals, each a definition `S_<name>` (by the string).
   lits: HashMap<String, u32>,
   pub defs: HashMap<Sym, DefInfo>,
@@ -304,6 +306,16 @@ impl<'p> Logic<'p> {
   /// two tags.
   pub fn tag(&mut self, cx: &mut Ctx, ctor: &str) -> KResult<E> {
     let name = tag_symbol(ctor);
+    // Two constructors with one tag would be one value in the logic, and a
+    // false equation between them would prove. soundness/ACL2/Encoding.lean
+    // proves the encoding one to one given that this never happens.
+    match self.st.tag_ctors.get(&name) {
+      Some(c) if c != ctor => return kerr(format!("internal: constructors {c} and {ctor} have the same tag {name}")),
+      Some(_) => {}
+      None => {
+        self.st.tag_ctors.insert(name.clone(), ctor.to_string());
+      }
+    }
     let id = match self.st.tags.get(&name) {
       Some(&id) => id,
       None => {
