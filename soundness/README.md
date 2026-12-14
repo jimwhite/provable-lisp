@@ -49,7 +49,8 @@ statements, so no proof from these axioms ends in `F.`.
 | `ACL2/Model.lean` | The objects (complex rationals, characters, strings, symbols, conses) and the primitive functions. |
 | `ACL2/Ordinal.lean` | `E0-ORD-<` is well founded on the `E0-ORDINALP` objects, by a strictly monotone map to Mathlib's ordinals. Transfinite induction for any property follows. |
 | `ACL2/Sound.lean` | The model `M : Sig`, well-founded recursion for `wfrec`, and `M_axioms : Axioms M`. |
-| `ACL2.lean` | Checks that the result uses only Lean's three standard axioms. |
+| `ACL2/Encoding.lean` | Separate from the model result: how typed values (numbers, Bools, strings, constructors) become objects, and `enc_injective`, that two values of one type never become the same object. |
+| `ACL2.lean` | Checks that the results use only Lean's three standard axioms. |
 
 ## Run it
 
@@ -76,6 +77,21 @@ again. A new axiom that the model does not satisfy stops the build at
   of the bound variables. This is the reading under which `ax_gen` is sound.
   That MM0's proofs keep truth in such a structure is MM0's own soundness
   argument. It is not proved here.
+
+## Typed values
+
+A theorem `(= a b)` about typed values is stated in the logic as
+`(EQUAL a' b')` on their objects. If two different values had one object, a
+false equation would be provable. `ACL2/Encoding.lean` defines the encoding
+for any set of datatype declarations (`NIL` and conses for a type with two
+constructors of which one has no fields, a tag symbol `ACL2::K-name` and the
+list of fields otherwise) and proves `enc_injective`: if each type's
+constructors have different names, the encoding is one to one at every type.
+
+This is a theorem about the design, written by hand from `ctor_term`, `tag`
+and `shape` in `src/provable/src/logic.rs`. It does not read the Rust code.
+`logic.rs` checks the hypothesis itself: it refuses two constructors with one
+tag. It does not cover how `match`, the operators and defs are translated.
 
 ## What this does not check
 
