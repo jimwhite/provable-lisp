@@ -338,8 +338,9 @@ Each is safe today: the proof stops, with a checkpoint.
    `test/fuzz-eval-logic.mjs`, where it is most of the terms counted as
    "not proved".
 
-11. **Names that differ only in `-` against `_` cannot both be used
-   (decision needed).** `mangle` (`logic.rs`) writes both characters as `_`
+11. **Names that differ only in `-` against `_` cannot both be used.
+   Decision: pending** (raised 2026-12-14; the recommendation is the
+   elaboration error). `mangle` (`logic.rs`) writes both characters as `_`
    in MM0 names, so the defs `f-g` and `f_g` are both `c_f_g`, and the
    constructors `k-em` and `k_em` both have the tag definition `Q_K_k_em`.
    The kernel refuses the second definition, so nothing wrong is proved: a
