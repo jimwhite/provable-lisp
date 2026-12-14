@@ -57,6 +57,7 @@ apps/web/build.sh                            # the site (provable.wasm, CodeMirr
 test/waterfall-gate.sh                       # the gate: every commit passes it
 test/waterfall-gate.sh --quick               # build, cargo test, spec, lessons
 node test/spec.mjs --grep NAME               # some spec cases (PROVABLE=... to pick a binary)
+node test/fuzz-eval-logic.mjs --seed N --files 20 --out DIR   # evaluator against logic on random programs
 ```
 
 The gate runs its steps in parallel. Run it on an idle machine, because spec
@@ -70,6 +71,12 @@ this over the spec cases. An error may name a part of its form rather than the
 form (a constructor, an impl's method). `lineTargets` in `apps/web/forms.js`
 puts it on its form; keep new errors within that rule, or extend it. The
 language server marks by form (`unit_report` in `src/provable/src/lsp.rs`).
+
+`test/fuzz-eval-logic.mjs` compares the evaluator with the logic: the logic
+must not prove what the evaluator refutes on closed terms. The gate runs a
+small fixed seed. After a change to how source becomes MM0 terms (`logic.rs`:
+constructors, `match`, operators, defs), run more seeds by hand. A VIOLATION
+or CRASH is a bug; "not proved" is only a weak prover.
 
 Spec cases (`test/spec/*.provable`, format in `test/spec/README.md`) are the
 feature contract. A new feature comes with a case. A `todo` case that starts

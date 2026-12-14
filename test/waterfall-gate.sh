@@ -28,6 +28,8 @@
 #      test/syntax.test.mjs: the two syntaxes (ADR 0010): the pairs of
 #      test/syntax/ convert to each other as written, and the corpus round-trips;
 #      "todo" until provable has `convert`.
+#   5b. test/fuzz-eval-logic.mjs: the evaluator and the logic agree on random closed
+#       terms over random datatypes and defs (a small fixed run; longer ones by hand).
 #   6. apps/web/incremental-test.mjs --quick: the editor's incremental checker (the
 #      wasm build, apps/web/build.sh) prints what fresh checks print after edits.
 #   6b. test/names.sh: the old names stay gone, and .lisp is only Common Lisp and ACL2.
@@ -105,6 +107,14 @@ bench() {  # name, then the arguments of test/bench/defthm.sh
 suggest_bench() {
   local sb rc=0; sb=$(node test/bench/suggest/run.mjs --gate $([ "$MODE" = --bless ] && echo --bless) 2>/dev/null) || { echo "FAIL: test/bench/suggest (run: node test/bench/suggest/run.mjs --gate)"; rc=1; }; echo "$sb" | tail -1; return $rc
 }
+# the evaluator against the logic on random programs (test/fuzz-eval-logic.mjs): the
+# logic must not prove what the evaluator refutes. A fixed seed, so the same run each time.
+fuzz() {
+  local st fz rc=0
+  st=$(node test/fuzz-eval-logic.mjs --self-test --files 2 --queries 3 2>&1) || { echo "FAIL: test/fuzz-eval-logic.mjs --self-test"; rc=1; }; echo "$st" | tail -1
+  fz=$(node test/fuzz-eval-logic.mjs --files 3 --queries 12 2>&1) || { echo "FAIL: test/fuzz-eval-logic.mjs (run: node test/fuzz-eval-logic.mjs --files 3 --queries 12 --out DIR)"; echo "$fz" | grep -E '^(VIOLATION|CRASH)' | head -5; rc=1; }; echo "$fz" | tail -1
+  return $rc
+}
 others() {
   local fail=0 td sg er pn rq ls ex
   td=$(node test/to-defthm.test.mjs) || { echo "FAIL: test/to-defthm.test.mjs"; fail=1; }; echo "$td" | head -1
@@ -130,8 +140,8 @@ job b6 bench generalize file test/bench/generalize/rev.provable
 job b7 bench compiler-01 file test/bench/compiler/01-remove-one-armed-if.provable
 job b8 bench stack file test/bench/stack/compile.provable
 job b9 bench stack-nested file test/bench/stack/compile-nested.provable
-job sb suggest_bench; job others others
-for j in b1 b2 b3 b4 b5 b6 b7 b8 b9 sb others; do show $j; done
+job sb suggest_bench; job others others; job fz fuzz
+for j in b1 b2 b3 b4 b5 b6 b7 b8 b9 sb others fz; do show $j; done
 # the editor's incremental checker against fresh checks (docs/adr/0005-incremental-checking.md)
 eval "wait \$pid_wasm"
 if [ "$(cat "$OUT/wasm.rc" 2>/dev/null)" = 0 ]; then

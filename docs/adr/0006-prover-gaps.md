@@ -330,6 +330,27 @@ Each is safe today: the proof stops, with a checkpoint.
    a third deftype is still refused. Spec cases `alias-recursion-*`
    (25-aliases).
 
+10. **Products of two negative constants are not computed.** `(= (* -2 -4) 8)`
+   is open, and its checkpoint shows the goal `(= 8 8)` (the display computes
+   the product, the proof does not), while `(* 2 -4)`, `(* -2 4)`,
+   `(+ -4 -5)` and `(- 1 -5)` prove. A closed term that needs such a product
+   stays open, sometimes with "too many steps". Found by
+   `test/fuzz-eval-logic.mjs`, where it is most of the terms counted as
+   "not proved".
+
+11. **Names that differ only in `-` against `_` cannot both be used
+   (decision needed).** `mangle` (`logic.rs`) writes both characters as `_`
+   in MM0 names, so the defs `f-g` and `f_g` are both `c_f_g`, and the
+   constructors `k-em` and `k_em` both have the tag definition `Q_K_k_em`.
+   The kernel refuses the second definition, so nothing wrong is proved: a
+   theorem that needs the second name is stuck with E021 ("c_f_g is already
+   defined"), and a def that matches on both constructors panics in the
+   typing walk (`typing.rs:233`, "internal error"). Found by
+   `test/fuzz-eval-logic.mjs` (seed 21), which reports it as a CRASH.
+   Options: an error at elaboration for two names with one MM0 name (no MM0
+   name changes), or an injective `mangle` (every MM0 name with `_` in its
+   source changes, and with it the `--mm0` output and the cases that show it).
+
 ## 4. Editor gaps (work, no decision needed)
 
 - A kept form's error underline can shift when lines above it change only in
