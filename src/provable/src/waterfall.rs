@@ -59,6 +59,10 @@ pub const ORDER: [Process; 3] = [Process::Simplify, Process::Push, Process::Indu
 
 /// How deep pushed clauses nest.
 pub const MAX_PUSH_DEPTH: usize = 2;
+/// The most literals of a clause pushed from inside a pushed clause. Over the
+/// spec cases and the benchmarks, the largest such clause that was proved had
+/// 24 literals, and half of those not proved had 30 or more.
+pub const MAX_NESTED_LITERALS: usize = 28;
 /// Simplifier steps for one theorem (plan M3.3): one counter, set once per
 /// `defthm` and shared by its attempts (simplify, then induct), both lazy
 /// passes of each, and every clause pushed from them. Proofs the theorem
@@ -1702,6 +1706,11 @@ impl<'a, 'p> Prover<'a, 'p> {
     let (not_u, consp) = (self.tid("NOT"), self.tid("CONSP"));
     lits.retain(|(a, neg, _)| !el.is_test(cx, not_u, consp, *a, *neg));
     let nlits = lits.len();
+    // (a clause pushed from inside a pushed clause carries the induction
+    // hypotheses of both: a large one is not proved, and costs the most to try)
+    if self.st.wf.depth >= 1 && nlits > MAX_NESTED_LITERALS {
+      return unpushed(self, cx);
+    }
     // the leaves, and the parts of eliminated terms, become the lemma's variables
     let mut map: HashMap<E, usize> = HashMap::new();
     let mut origs: Vec<E> = vec![];

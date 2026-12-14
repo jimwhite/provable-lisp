@@ -1052,6 +1052,27 @@ fn convertible(env: &Env, cx: &Ctx, a: E, b: E) -> bool {
 // ---------------------------------------------------------------------------
 // declaration contexts
 
+/// The hasher of the table of applications ([`Ctx::app`]): its keys are
+/// hashes already ([`app_hash`]), so it passes them through.
+#[derive(Default, Clone, Copy)]
+pub struct PassHasher(u64);
+impl std::hash::Hasher for PassHasher {
+  fn finish(&self) -> u64 { self.0 }
+  fn write(&mut self, _: &[u8]) { unreachable!("the table's keys are u64") }
+  fn write_u64(&mut self, n: u64) { self.0 = n }
+}
+type PassBuild = std::hash::BuildHasherDefault<PassHasher>;
+
+/// The hash of the application of term `t` to `args`.
+fn app_hash(t: u32, args: &[E]) -> u64 {
+  const K: u64 = 0x517c_c1b7_2722_0a95;
+  let mut h = (t as u64 ^ 0x9e37_79b9_7f4a_7c15).wrapping_mul(K);
+  for a in args {
+    h = (h.rotate_left(5) ^ a.0 as u64).wrapping_mul(K);
+  }
+  h
+}
+
 /// An expression of a [`Ctx`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct E(u32);
@@ -1086,7 +1107,9 @@ pub struct VarInfo {
 pub struct Ctx {
   pub vars: Vec<VarInfo>,
   nodes: Vec<(Node, u8, bool)>,
-  cons: HashMap<Node, E>,
+  /// The applications built, by [`app_hash`], so that one application is one
+  /// expression. Two with one hash: the later is at the next free key.
+  cons: HashMap<u64, E, PassBuild>,
   ndummies: u32,
   pub hyps: Vec<E>,
   proofs: Vec<(PNode, E)>,
@@ -1108,12 +1131,11 @@ pub fn set_next_ctx_id(n: u64) { CTX_IDS.store(n, std::sync::atomic::Ordering::R
 impl Ctx {
   pub fn new(env: &Env, vars: Vec<VarInfo>) -> Ctx {
     let id = CTX_IDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let mut cx = Ctx { vars: vec![], nodes: vec![], cons: HashMap::new(), ndummies: 0, hyps: vec![], proofs: vec![], id, fillers: HashMap::new(), def_dummies: HashMap::new() };
+    let mut cx = Ctx { vars: vec![], nodes: vec![], cons: HashMap::default(), ndummies: 0, hyps: vec![], proofs: vec![], id, fillers: HashMap::new(), def_dummies: HashMap::new() };
     let _ = env;
     for (i, v) in vars.iter().enumerate() {
       let n = Node::Var(i as u32);
-      cx.nodes.push((n.clone(), v.sort, v.bound));
-      cx.cons.insert(n, E(i as u32));
+      cx.nodes.push((n, v.sort, v.bound));
     }
     cx.vars = vars;
     cx
@@ -1149,10 +1171,8 @@ impl Ctx {
   pub fn dummy(&mut self, sort: u8) -> E {
     let n = Node::Dummy(self.ndummies, sort);
     self.ndummies += 1;
-    self.nodes.push((n.clone(), sort, true));
-    let e = E(self.nodes.len() as u32 - 1);
-    self.cons.insert(n, e);
-    e
+    self.nodes.push((n, sort, true));
+    E(self.nodes.len() as u32 - 1)
   }
 
   /// The dummy for dummy `i` of definition `t` when it is unfolded: one per
@@ -1216,13 +1236,17 @@ impl Ctx {
         return kerr(format!("{}: argument {} must be a bound variable", term.name, i + 1));
       }
     }
-    let n = Node::App(t, args.into());
-    if let Some(&e) = self.cons.get(&n) {
-      return Ok(e);
+    // look it up without building it: most applications exist already
+    let mut h = app_hash(t, args);
+    while let Some(&e) = self.cons.get(&h) {
+      if matches!(&self.nodes[e.0 as usize].0, Node::App(t2, a2) if *t2 == t && **a2 == *args) {
+        return Ok(e);
+      }
+      h = h.wrapping_add(1);
     }
-    self.nodes.push((n.clone(), term.ret.sort, false));
+    self.nodes.push((Node::App(t, args.into()), term.ret.sort, false));
     let e = E(self.nodes.len() as u32 - 1);
-    self.cons.insert(n, e);
+    self.cons.insert(h, e);
     Ok(e)
   }
 
