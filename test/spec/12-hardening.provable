@@ -617,3 +617,20 @@
 (defthm m3 () (= (mtf (list 1 2 3)) (list 3 1 2)) :rule-classes nil)
 (defthm h3 () (= (mtf-by > (list 1 2 3)) (list 3 1 2)) :rule-classes nil)
 (defthm mtf-len ((li (List Nat))) (= (ln (mtf li)) (ln li)))
+
+;;;; case constructors-that-differ-in-case-are-distinct
+;; feature: hardening
+;; `red` and `Red` are two constructors, so two values in the logic as when run. With one
+;; tag for both, the first theorem proved (the tester does not reach its conclusion).
+;; $ provable check main.provable --verdict
+;; expect: (gate main.provable (open case-same ...) (proven case-differs) (proven is-red-red) (proven is-red-Red) OPEN)
+;; expect-not: (proven case-same ...)
+(deftype Tag red Red (other (n Nat)))
+(defun is-red ((x Tag)) Bool
+  (match x (red true) (Red false) ((other n) false)))
+(defthm case-same ((xs (List Nat)))
+  (implies (= xs (list 3 1 4 1 5 9 2 6)) (= red Red))
+  :rule-classes nil)
+(defthm case-differs () (not (= red Red)) :rule-classes nil)
+(defthm is-red-red () (is-red red) :rule-classes nil)
+(defthm is-red-Red () (not (is-red Red)) :rule-classes nil)

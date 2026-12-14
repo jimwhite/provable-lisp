@@ -75,6 +75,9 @@ pub fn lit_of_name(n: &str) -> Option<String> {
 /// Is this MM0 name a string literal's definition ([`lit_name`])?
 pub fn is_lit_name(n: &str) -> bool { n.starts_with("S_") }
 
+/// The name of a constructor's tag symbol. One constructor, one name.
+pub fn tag_symbol(ctor: &str) -> String { format!("K-{ctor}") }
+
 /// How a datatype's values are represented.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Shape {
@@ -296,9 +299,11 @@ impl<'p> Logic<'p> {
   /// `T` or `NIL`.
   pub fn bool(&self, cx: &mut Ctx, b: bool) -> KResult<E> { cx.app_n(&self.env, if b { "T" } else { "NIL" }, &[]) }
 
-  /// The tag symbol of a constructor, as its definition `Q_<name>`.
+  /// The tag symbol of a constructor, as its definition `Q_<name>`. The
+  /// name keeps its case: `red` and `Red` are two constructors, so they need
+  /// two tags.
   pub fn tag(&mut self, cx: &mut Ctx, ctor: &str) -> KResult<E> {
-    let name = format!("K-{ctor}").to_uppercase();
+    let name = tag_symbol(ctor);
     let id = match self.st.tags.get(&name) {
       Some(&id) => id,
       None => {

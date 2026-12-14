@@ -41,7 +41,7 @@ pub fn shape(prog: &Program, tname: &str) -> Shape {
 }
 
 /// The name of a constructor's tag in the logic (as [`Logic::tag`]).
-fn tag_name(ctor: &str) -> String { format!("Q_{}", mangle(&format!("K-{ctor}").to_uppercase())) }
+fn tag_name(ctor: &str) -> String { format!("Q_{}", mangle(&crate::logic::tag_symbol(ctor))) }
 
 /// A logic term as an s-expression of the logic's names, each term in
 /// `ren` (an induction's generic value, a projection of its tuple) written
