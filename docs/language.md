@@ -445,7 +445,9 @@ When the waterfall cannot prove a theorem, it prints its key checkpoints (Theore
                 ((xs (List A)) (x A))
                 (= (ln (app xs (cons x nil))) (+ 1 (ln xs))))
               :tested 2000)
-             ...))
+             ...)
+  :not-tried ((induction :at "Subgoal *1.1/1'" :because clause-too-large :literals 30 :limit 28)
+              (induction :at "Subgoal *1.1.1/1'" :because nested-too-deep :limit 2)))
 ```
 
 - **The case** is one the rules so far don't close. Cases that the induction hypothesis or a rule closes are left out, so this is where to work.
@@ -458,6 +460,7 @@ When the waterfall cannot prove a theorem, it prints its key checkpoints (Theore
 - **`:counterexample`** is a search on the case with its hypotheses. Finding one means this route fails, though the theorem may still be true. Typically the induction hypothesis is too weak and a more general lemma is needed.
 - **`:suggest`** lists fixes to try, each in the exact form to add to the file. It follows ACL2's Method: the key checkpoint is the next lemma to prove. See Suggestions below.
   - Proving a suggestion is still your job, or `provable advise`'s (Theorems, Advice). The editor's panel has buttons that make these edits (README).
+  - **`:not-tried`** lists what the prover declined to try under the checkpoint, by a limit of its own and not because it failed: `(induction :at "Subgoal *1.1/1'" :because clause-too-large :literals 56 :limit 28)` is a clause pushed from inside a pushed clause that was larger than the 28 literals allowed, and `:because nested-too-deep :limit 2` is a third induction inside two. Each reason is listed once, with the first goal it met. Such a subgoal may well be provable: state it (or the lemma `:suggest` gives) as a `defthm` of its own before the theorem, where it starts at the top with a small clause.
   - **`:suggest ()`** means there is nothing to suggest. At `"Goal"`, `:see ("Subgoal *1/1'")` then names the induction's checkpoints, where to look next.
 
 #### Suggestions

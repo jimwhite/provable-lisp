@@ -81,7 +81,7 @@
 ;; feature: checkpoints
 ;; Mechanical.
 ;; $ provable check main.provable
-;; expect: (checkpoint isort-sorted ... :suggest (... (lemma (defthm sorted-insert ((O (Order T)) (xs (List T)) (x T)) _) :tested 2000) ...))
+;; expect: (checkpoint isort-sorted ... :suggest (... (lemma (defthm sorted-insert ((O (Order T)) (xs (List T)) (x T)) _) :tested 2000) ...) ...)
 (defun sorted ((O (Order T)) (xs (List T))) Bool
   (match xs
     ((cons a (cons b t)) (and (O.le a b) (sorted O (cons b t))))

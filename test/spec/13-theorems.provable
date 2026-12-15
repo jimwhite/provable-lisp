@@ -567,7 +567,7 @@
 ;;   :hyps ((= (ln (rv t)) (ln t)))
 ;;   :goal (= (ln (app (rv t) (cons h nil))) (+ 1 (ln t)))
 ;;   :blocked _ :near-misses () :counterexample (none :tested 2000)
-;;   :suggest ((lemma (defthm ln-app ((xs (List A)) (x A)) (= (ln (app xs (cons x nil))) (+ 1 (ln xs)))) :tested 2000) ...))
+;;   :suggest ((lemma (defthm ln-app ((xs (List A)) (x A)) (= (ln (app xs (cons x nil))) (+ 1 (ln xs)))) :tested 2000) ...) ...)
 ;; A normal check prints no hint: a hint is printed only when a full check
 ;; (--suggest full) shows that it makes the theorem prove.
 ;; expect-not: (hint ...)

@@ -70,6 +70,17 @@ pub const MAX_NESTED_LITERALS: usize = 28;
 /// shared by later theorems, have budgets of their own and do not count here.
 pub const BUDGET: usize = 110_000;
 
+/// An induction the prover did not try, by a limit of its own: the goal it
+/// was for, why, and the numbers. A clause refused this way may well be
+/// provable, as a lemma of its own.
+fn declined(why: &str, at: &str, nums: &[(&str, usize)]) -> Sexp {
+  let mut v = vec![Sexp::sym("induction"), Sexp::sym(":at"), Sexp::str(at), Sexp::sym(":because"), Sexp::sym(why)];
+  for (k, n) in nums {
+    v.extend([Sexp::sym(k), Sexp::sym(&n.to_string())]);
+  }
+  Sexp::list(v)
+}
+
 /// The driver's state inside the prover: whether the hook is on, how deep the
 /// pushes are, whether a pushed clause has failed (the theorem has, then), and
 /// a log for `PROVABLE_WF_DEBUG`.
@@ -101,6 +112,9 @@ pub struct Pool {
   /// .. and the clauses that failed under induction, in the order they arose
   /// (a pushed clause before the clauses of its own induction).
   pub failed: Vec<Checkpoint>,
+  /// The inductions declined inside the pushes now open ([`declined`]): they
+  /// go to the checkpoint of the outermost push when it fails.
+  pub declined: Vec<Sexp>,
   /// The goal name where the step budget ran out (M4.3), innermost first.
   pub out_at: Option<String>,
   /// The steps the last theorem took, those of them its pushed clauses took,
@@ -180,6 +194,9 @@ pub struct Checkpoint {
   /// The enabled rules that matched a term of the clause and whose condition
   /// failed: the rule, the term, the condition.
   pub near: Vec<(String, Sexp, Sexp)>,
+  /// What the prover declined to try under this clause, by a limit of its
+  /// own and not because it failed ([`declined`]): shown as `:not-tried`.
+  pub not_tried: Vec<Sexp>,
 }
 
 impl Checkpoint {
@@ -464,6 +481,7 @@ impl<'a, 'p> Session<'a, 'p> {
     self.pr.st.wf.top = None;
     self.pr.st.wf.cand = None;
     self.pr.st.wf.failed.clear();
+    self.pr.st.wf.declined.clear();
     // `:induct` on "Goal": that scheme, at once
     // (`:induct t`: the waterfall's own best candidate, as ACL2's heuristic choice; chosen above)
     if induct.is_some() {
@@ -875,6 +893,7 @@ impl<'a, 'p> Session<'a, 'p> {
     self.pr.st.wf.top = None;
     self.pr.st.wf.cand = None;
     self.pr.st.wf.failed.clear();
+    self.pr.st.wf.declined.clear();
     self.pr.st.wf.group_failed = None;
     self.pr.st.law_hyps = vec![];
     self.pr.st.ih_cites = vec![];
@@ -1315,6 +1334,7 @@ impl<'a, 'p> Session<'a, 'p> {
     self.pr.st.wf.top_pushed = 0;
     self.pr.st.wf.case = "Goal".into();
     self.pr.st.wf.failed.clear();
+    self.pr.st.wf.declined.clear();
     self.pr.st.wf.next_label = ind.map(|_| "*1".to_string());
     if ind.is_some() {
       self.pr.st.wf.cand = ind.cloned();
@@ -1505,7 +1525,7 @@ impl<'a, 'p> Prover<'a, 'p> {
       }
     }
     let near = self.st.near.iter().filter(|(id, ..)| *id == cx.id).map(|(_, r, at, needs, _)| (r.clone(), rp::tree(env, cx, *at, &ren), rp::tree(env, cx, *needs, &ren))).collect();
-    Checkpoint { name, depth: self.st.wf.depth, hyps, goal: rp::tree(env, cx, g, &ren), near }
+    Checkpoint { name, depth: self.st.wf.depth, hyps, goal: rp::tree(env, cx, g, &ren), near, not_tried: vec![] }
   }
 
   /// Record a clause that failed under induction, at position `at`; the first
@@ -1688,6 +1708,8 @@ impl<'a, 'p> Prover<'a, 'p> {
       Ok(Outcome::Miss)
     };
     if self.st.wf.depth >= MAX_PUSH_DEPTH {
+      let at = format!("{}'", self.st.wf.case);
+      self.st.wf.declined.push(declined("nested-too-deep", &at, &[(":limit", MAX_PUSH_DEPTH)]));
       return unpushed(self, cx);
     }
     let (lam, obj) = (self.tid("lam"), self.lg.obj());
@@ -1709,6 +1731,8 @@ impl<'a, 'p> Prover<'a, 'p> {
     // (a clause pushed from inside a pushed clause carries the induction
     // hypotheses of both: a large one is not proved, and costs the most to try)
     if self.st.wf.depth >= 1 && nlits > MAX_NESTED_LITERALS {
+      let at = format!("{}'", self.st.wf.case);
+      self.st.wf.declined.push(declined("clause-too-large", &at, &[(":literals", nlits), (":limit", MAX_NESTED_LITERALS)]));
       return unpushed(self, cx);
     }
     // the leaves, and the parts of eliminated terms, become the lemma's variables
@@ -1835,6 +1859,7 @@ impl<'a, 'p> Prover<'a, 'p> {
     }
     self.st.disabled = disabled;
     self.st.wf.depth += 1;
+    let declined_at = self.st.wf.declined.len();
     let before = self.st.budget;
     // (the pushed clause's steps come from the theorem's budget: `unisolate`
     // puts back the budget before the push, so what is left is kept)
@@ -1943,6 +1968,12 @@ impl<'a, 'p> Prover<'a, 'p> {
         for x in &mut self.st.wf.failed[failed_at..] {
           x.subst(&m);
         }
+        // (what was declined inside: on the checkpoint of the outermost push,
+        // the one the user is shown)
+        let mut cp = cp;
+        if self.st.wf.depth == 0 {
+          cp.not_tried = self.st.wf.declined.split_off(declined_at);
+        }
         self.wf_failed(failed_at, cp);
         self.st.wf.log.push(format!("pushed, not proved (depth {}, {nlits} literals): {}", self.st.wf.depth + 1, shown.chars().take(400).collect::<String>()));
         unrecord(self);
@@ -1952,6 +1983,7 @@ impl<'a, 'p> Prover<'a, 'p> {
     };
     // (what failed inside on the way is not a checkpoint)
     self.st.wf.failed.truncate(failed_at);
+    self.st.wf.declined.truncate(declined_at);
     self.st.wf.log.push(format!("pushed and proved (depth {}, {nlits} literals): {}", self.st.wf.depth + 1, shown.chars().take(400).collect::<String>()));
     // the parent from the child: add it as a theorem, instantiate, discharge the literals
     let name = format!("t_pushed_{}", self.lg.env.thms.len());

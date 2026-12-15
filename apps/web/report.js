@@ -118,6 +118,21 @@ export function renderLine(text, ctx = {}) {
     else if (cx) row('tested', el('span', 'muted', `no counterexample in ${reading(`(x ${cx.slice(1)}`).keys[':tested'] ?? 'the'} tests`));
     const see = listItems(r.keys[':see']);
     if (see.length) row('see', el('span', 'muted', see.map((s) => s.replace(/"/g, '')).join(', ')));
+    // inductions the prover declined by a limit of its own: the clause may prove as a lemma
+    const nt = listItems(r.keys[':not-tried']);
+    if (nt.length) {
+      const ul = el('ul', 'rblocked');
+      for (const n of nt) {
+        const k = reading(`(x ${n.slice(1)}`).keys;
+        const why = k[':because'] === 'clause-too-large'
+          ? `its clause has ${k[':literals']} literals, and a clause pushed from inside a pushed clause may have ${k[':limit']}`
+          : `it is more than ${k[':limit']} inductions deep`;
+        const li = el('li');
+        li.append(`an induction at ${(k[':at'] ?? '').replace(/"/g, '')}: ${why}. `, el('span', 'muted', 'State that subgoal as a lemma to have it tried.'));
+        ul.append(li);
+      }
+      row('not tried', ul);
+    }
   } else if (r.head === 'error' || r.head === 'warning') {
     const c = r.keys[':code'];
     const h = title(el('span', 'rkind', r.head === 'error' ? 'Error' : 'Warning'));

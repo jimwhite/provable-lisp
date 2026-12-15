@@ -1049,3 +1049,21 @@
   :rule-classes nil)
 (defthm le-total-2 ((O (Order T)) (x T) (y T)) (or (O.le y x) (O.le x y))
   :hints (("Goal" :use ((:instance O.total (a x) (b y))))))
+
+;;;; case checkpoint-says-what-was-not-tried
+;; feature: checkpoints
+;; An induction declined by a limit of the prover's (a clause too large to push from
+;; inside a pushed clause, a third induction inside two) is named on the checkpoint
+;; shown, with the goal and the numbers: such a subgoal may prove as a lemma.
+;; $ provable check main.provable
+;; expect: (checkpoint rva-ln :goal-name "Subgoal *1/1'" ... :not-tried ((induction :at "Subgoal *1.1/1'" :because clause-too-large :literals 56 :limit 28) ...))
+;; expect: (gate main.provable (open rva-ln :code E021) OPEN)
+(defun app ((xs (List A)) (ys (List A))) (List A)
+  (match xs (nil ys) ((cons h t) (cons h (app t ys)))))
+(defun ln ((xs (List A))) Nat
+  (match xs (nil 0) ((cons _ t) (+ 1 (ln t)))))
+(defun rva ((xs (List A)) (acc (List A))) (List A)
+  (match xs (nil acc) ((cons h t) (rva t (cons h acc)))))
+(defthm rva-ln ((xs (List A)) (ys (List A)) (zs (List A)))
+  (= (ln (rva xs (app ys zs))) (+ (ln xs) (ln (app ys zs))))
+  :hints (("Goal" :do-not '(fertilize generalize))))

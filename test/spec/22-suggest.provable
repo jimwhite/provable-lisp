@@ -218,7 +218,7 @@
 ;; The default check runs only the fast steps: its suggestions are tested,
 ;; never tried (no :checked), and it has none of the full check's fields.
 ;; $ provable check main.provable
-;; expect: (checkpoint add-comm :goal-name "Subgoal *1/2'" ... :suggest ((lemma (defthm add-succ-right _ _) :tested 2000) ...))
+;; expect: (checkpoint add-comm :goal-name "Subgoal *1/2'" ... :suggest ((lemma (defthm add-succ-right _ _) :tested 2000) ...) ...)
 ;; expect-not: (lemma ... :checked ...)
 ;; expect-not: (checkpoint ... :unchecked-hints ...)
 ;; expect-not: (lemma ... :by ...)

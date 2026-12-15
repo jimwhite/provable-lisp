@@ -664,6 +664,22 @@ impl<'a, 'p> Session<'a, 'p> {
         }
         _ => r,
       };
+      // what was declined under it, each reason once (the first goal it met)
+      let mut nt: Vec<Sexp> = vec![];
+      for d in &cp.not_tried {
+        let why = |x: &Sexp| x.as_list().and_then(|l| l.iter().position(|y| y.is_sym(":because")).and_then(|i| l.get(i + 1).cloned()));
+        if !nt.iter().any(|e| why(e) == why(d)) {
+          nt.push(d.clone());
+        }
+      }
+      let r = match r.as_list() {
+        Some(l) if !nt.is_empty() => {
+          let mut v = l.to_vec();
+          v.extend([Sexp::sym(":not-tried"), Sexp::list(nt)]);
+          Sexp::list(v)
+        }
+        _ => r,
+      };
       out.push(r);
     }
     out
